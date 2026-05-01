@@ -11,6 +11,7 @@ Dataset 版本對照（依官方文件）：
 """
 from __future__ import annotations
 
+import logging
 import os
 from datetime import date, timedelta
 from typing import Any
@@ -18,6 +19,8 @@ from typing import Any
 import requests
 
 from src import config
+
+logger = logging.getLogger(__name__)
 
 
 def _get_token() -> str:
@@ -33,6 +36,7 @@ def _request(dataset: str, params: dict[str, Any]) -> list[dict]:
     headers = {"Authorization": f"Bearer {token}"} if token else {}
 
     payload = {"dataset": dataset, **params}
+    logger.info("FinMind API 請求 → dataset=%s params=%s", dataset, params)
     resp = requests.get(
         config.FINMIND_BASE_URL,
         params=payload,
@@ -48,7 +52,9 @@ def _request(dataset: str, params: dict[str, Any]) -> list[dict]:
     if status != 200:
         raise RuntimeError(f"FinMind API error {status}: {data.get('msg')}")
 
-    return data.get("data", [])
+    result = data.get("data", [])
+    logger.info("FinMind API 回應 → dataset=%s HTTP=%d 筆數=%d", dataset, resp.status_code, len(result))
+    return result
 
 
 # ── 公開 API ────────────────────────────────────────────────────────────────
@@ -126,7 +132,7 @@ def get_top_volume_stocks(market: str = "TWSE", top_n: int = 50) -> list[str]:
             total_vol = sum(int(r.get("Trading_Volume", 0)) for r in rows)
             volume_map[sid] = total_vol
         except Exception as e:
-            print(f"[DataFetcher] 取得 {sid} 成交量失敗：{e}")
+            logger.error("取得 %s 成交量失敗：%s", sid, e)
 
     sorted_stocks = sorted(volume_map, key=lambda x: volume_map[x], reverse=True)
     return sorted_stocks[:top_n]

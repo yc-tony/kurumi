@@ -14,6 +14,9 @@ from dotenv import load_dotenv
 
 load_dotenv()  # 優先載入 .env
 
+from src.logger import setup_logging
+setup_logging()
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Kurumi 台股 AI 推薦系統")

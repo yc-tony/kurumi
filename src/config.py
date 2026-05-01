@@ -30,8 +30,8 @@ AI_PROVIDER_CONFIG = {
         "default_model": "claude-sonnet-4-6",
     },
     "mlx": {
-        "base_url": "http://localhost:8080/v1",
-        "default_model": "local",
+        "base_url": "http://localhost:5002/v1",
+        "default_model": "mlx-community/Meta-Llama-3.1-8B-Instruct-4bit",
     },
 }
 
@@ -39,69 +39,68 @@ AI_TEMPERATURE = 0.3
 
 # ── AI 系統提示詞 ───────────────────────────────────────────────────────────
 
-INTRADAY_SYSTEM_PROMPT = """你是一位專業的台股短線分析師。
-你會收到今日開盤後的分鐘 K 線數據，以及近 5 日的日 K 背景資料。
+# ── 單支股票分析 prompt ─────────────────────────────────────────────────────
+
+SINGLE_INTRADAY_SYSTEM_PROMPT = """你是一位專業的台股短線分析師。
+你會收到一支股票今日開盤後的分鐘 K 線數據，以及近 5 日的日 K 背景資料。
 請根據開盤走勢，判斷目前是否為良好的買進或賣出時機（短線掛單操作視角）。
 只推薦現股交易，不涉及槓桿或期貨。
 
 回傳格式必須為合法 JSON，不要加 markdown code block：
 {
-  "market_overview": "整體開盤市場評價（3-5句）",
-  "recommendations": [
-    {
-      "stock_id": "2330",
-      "action": "買進",
-      "confidence": "高",
-      "buy_price": "建議掛單買進價格",
-      "target_price": "目標獲利價格",
-      "stop_loss": "停損價格",
-      "reasons": ["理由1（技術面）", "理由2（量能）"],
-      "key_metrics": {
-        "開盤價": "...",
-        "開盤漲跌幅": "...",
-        "目前均量對比": "..."
-      }
-    }
-  ]
+  "stock_id": "2330",
+  "action": "買進|觀望|賣出",
+  "confidence": "高|中|低",
+  "buy_price": "建議掛單買進價格",
+  "target_price": "目標獲利價格",
+  "stop_loss": "停損價格",
+  "reasons": ["理由1（技術面）", "理由2（量能）"],
+  "key_metrics": {"開盤價": "...", "開盤漲跌幅": "...", "目前均量對比": "..."}
 }"""
 
-STRATEGIC_SYSTEM_PROMPT = """你是一位專業的台股中長線策略分析師。
-你會收到一批股票的 30 日日 K、三大法人買賣超（近10日）、融資融券餘額（近10日）數據。
-請進行趨勢分析與技術面判斷，挑選最具中長線投資價值的股票，
-同時列出應該避免的風險股票。
+SINGLE_STRATEGIC_SYSTEM_PROMPT = """你是一位專業的台股中長線策略分析師。
+你會收到一支股票的 30 日日 K、三大法人買賣超（近10日）、融資融券餘額（近10日）數據。
+請進行趨勢分析與技術面判斷，評估這支股票的中長線投資價值。
 只推薦現股交易，不涉及槓桿或期貨。
 每個技術指標都必須附上一句白話解釋讓非專業投資人看懂。
 
 回傳格式必須為合法 JSON，不要加 markdown code block：
 {
-  "market_overview": "整體市場中長線評價（5-8句）",
-  "recommendations": [
-    {
-      "stock_id": "2330",
-      "action": "買進",
-      "confidence": "高",
-      "target_price": "3個月內目標價",
-      "support_price": "支撐回檔位",
-      "stop_loss": "建議停損價",
-      "technical_analysis": "技術面總結（2-3句白話說明）",
-      "institutional_analysis": "機構面總結（2-3句白話說明）",
-      "risk_note": "風險提示（1-2句）",
-      "reasons": ["理由1", "理由2", "理由3"],
-      "key_metrics": {
-        "30日均線": {"value": "780元", "note": "股價在均線上方，走勢健康"},
-        "RSI": {"value": "62", "note": "略偏強但未超買，可繼續持有"},
-        "5日均量": {"value": "8500張", "note": "成交量充沛，買盤積極"},
-        "外資近10日": {"value": "+12000張", "note": "外資持續布局，信心強"},
-        "融資餘額": {"value": "15000張", "note": "低於歷史均值，無爆倉風險"}
-      }
-    }
-  ],
-  "avoid_stocks": [
-    {
-      "stock_id": "9910",
-      "reasons": ["風險原因1", "風險原因2"]
-    }
-  ]
+  "stock_id": "2330",
+  "action": "買進|觀望|賣出",
+  "confidence": "高|中|低",
+  "target_price": "3個月內目標價",
+  "support_price": "支撐回檔位",
+  "stop_loss": "建議停損價",
+  "technical_analysis": "技術面總結（2-3句白話說明）",
+  "institutional_analysis": "機構面總結（2-3句白話說明）",
+  "risk_note": "風險提示（1-2句）",
+  "reasons": ["理由1", "理由2", "理由3"],
+  "key_metrics": {
+    "30日均線": {"value": "780元", "note": "股價在均線上方，走勢健康"},
+    "RSI": {"value": "62", "note": "略偏強但未超買，可繼續持有"},
+    "5日均量": {"value": "8500張", "note": "成交量充沛，買盤積極"},
+    "外資近10日": {"value": "+12000張", "note": "外資持續布局，信心強"},
+    "融資餘額": {"value": "15000張", "note": "低於歷史均值，無爆倉風險"}
+  }
+}"""
+
+# ── 彙整排序 prompt ─────────────────────────────────────────────────────────
+
+SELECTION_SYSTEM_PROMPT = """你是一位專業的台股投資組合經理。
+你會收到多支股票的個別分析結果（JSON 陣列），
+請根據各股的建議動作、信心度、風險等因素，進行最終篩選與排序。
+
+規則：
+1. 從中挑出最值得投資的股票作為 recommendations（action 為「買進」且信心度高的優先）
+2. 將 action 為「賣出」或風險明顯較高的股票列入 avoid_stocks
+3. 綜合所有個股分析，撰寫整體市場評價
+
+回傳格式必須為合法 JSON，不要加 markdown code block：
+{
+  "market_overview": "整體市場評價（3-5句）",
+  "recommendations": [直接放入挑選出的個股分析 JSON],
+  "avoid_stocks": [{"stock_id": "9910", "reasons": ["原因1", "原因2"]}]
 }"""
 
 # ── 通知設定 ────────────────────────────────────────────────────────────────
@@ -154,9 +153,9 @@ SCHEDULE_POLL_INTERVAL = 30
 # ── 股票篩選 ───────────────────────────────────────────────────────────────
 
 # 用於初步篩選熱門股的時間視窗（天）
-TOP_VOLUME_DAYS = 2
+TOP_VOLUME_DAYS = 5
 # 初步篩選候選股票數（建議測試時設小一點，如 10；正式運行可改大，如 50）
-TOP_VOLUME_CANDIDATE_COUNT = 6
+TOP_VOLUME_CANDIDATE_COUNT = 3
 
 # 預設觀察清單（Free 帳號不支援全市場查詢，改用此清單逐支查詢）
 # 可透過 .env STOCK_WATCHLIST=2330,2317,... 覆蓋

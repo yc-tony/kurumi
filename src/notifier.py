@@ -4,12 +4,15 @@
 """
 from __future__ import annotations
 
+import logging
 import os
 from datetime import datetime
 
 import requests
 
 from src import config
+
+logger = logging.getLogger(__name__)
 
 
 # ── Discord Embed 格式化 ────────────────────────────────────────────────────
@@ -195,15 +198,18 @@ def _send_discord(analysis: dict) -> None:
     else:
         embeds = _build_discord_embeds_strategic(analysis, now)
 
+    logger.info("Discord 推送 → mode=%s embeds=%d", mode, len(embeds))
     # Discord 限制單次最多 10 個 embeds，分批發送
     for i in range(0, len(embeds), 10):
         batch = embeds[i:i + 10]
+        logger.info("Discord 推送 → 批次 %d/%d embeds=%d", i // 10 + 1, -(-len(embeds) // 10), len(batch))
         resp = requests.post(
             webhook_url,
             json={"embeds": batch},
             timeout=config.DISCORD_REQUEST_TIMEOUT,
         )
         resp.raise_for_status()
+        logger.info("Discord 推送回應 → HTTP %d", resp.status_code)
 
 
 # ── LINE Flex Message 格式化 ────────────────────────────────────────────────
@@ -442,9 +448,11 @@ def _send_line(analysis: dict) -> None:
 
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
     payload = {"to": user_id, "messages": [flex_message]}
+    logger.info("LINE 推送 → mode=%s bubbles=%d", mode, len(bubbles))
     resp = requests.post(config.LINE_API_URL, headers=headers, json=payload,
                          timeout=config.LINE_REQUEST_TIMEOUT)
     resp.raise_for_status()
+    logger.info("LINE 推送回應 → HTTP %d", resp.status_code)
 
 
 # ── 公開 API ────────────────────────────────────────────────────────────────
@@ -460,21 +468,21 @@ def send_analysis(analysis: dict) -> dict[str, bool]:
         try:
             _send_line(analysis)
             results["line"] = True
-            print("[Notifier] LINE 推送成功")
+            logger.info("LINE 推送成功")
         except Exception as e:
             results["line"] = False
-            print(f"[Notifier] LINE 推送失敗：{e}")
+            logger.error("LINE 推送失敗：%s", e)
 
     if os.getenv("DISCORD_ENABLED", "false").lower() == "true":
         try:
             _send_discord(analysis)
             results["discord"] = True
-            print("[Notifier] Discord 推送成功")
+            logger.info("Discord 推送成功")
         except Exception as e:
             results["discord"] = False
-            print(f"[Notifier] Discord 推送失敗：{e}")
+            logger.error("Discord 推送失敗：%s", e)
 
     if not results:
-        print("[Notifier] 警告：LINE 與 Discord 均未啟用")
+        logger.warning("LINE 與 Discord 均未啟用")
 
     return results

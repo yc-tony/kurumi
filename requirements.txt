@@ -12,3 +12,5 @@ schedule==1.2.2
 
 # Timezone
 pytz==2026.1.post1
+
+vllm-mlx>=0.1.0
